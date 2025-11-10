@@ -1,8 +1,10 @@
+from pathlib import Path
 import pandas as pd 
-from src.utils import log, LoadingLog
+from utils import log, LoadingLog,ConfigManager
 import os
 
-def save_data(df: pd.DataFrame, output_path: str) -> bool:
+
+def save_data(df: pd.DataFrame, config: ConfigManager) -> bool:
 
     """
     Saves a DataFrame to a specified path in Parquet format.
@@ -10,11 +12,13 @@ def save_data(df: pd.DataFrame, output_path: str) -> bool:
     Returns:
         bool: True if saving was successful, False otherwise.
     """
+    output_path = config.processed_data_path
+    relative_path = Path(output_path).relative_to(config.project_root)
 
     try:
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         
-        loading = LoadingLog(f"Saving data to {output_path}")
+        loading = LoadingLog(f"Saving data to {relative_path}")
         df.to_parquet(output_path, index=False)
         loading.stop()
         
