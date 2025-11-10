@@ -1,0 +1,38 @@
+paths:
+  data_dir: 'data'
+  raw_dir_name: 'raw'
+  processed_dir_name: 'processed'
+  input_filename: 'zip_code_market_tracker.tsv000'
+  output_filename: 'redfin_cleand.parquet'
+
+data_processing:
+  separator: "\t"
+  missing_value_threshold: 40.0
+
+  date_columns:
+   - 'period_begin'
+   - 'period_end'
+   - 'last_updated'
+
+  bool_columns: 'is_seasonally_adjusted'
+
+  categorical_columns:
+    - 'state'
+    - 'state_code'
+    - 'property_type'
+    - 'parent_metro_region'
+
+  static_columns_to_drop:
+    - 'city'
+    - 'region_type_id'
+    - 'table_id'
+    - 'property_type_id'
+    - 'region_type'
+    - 'region'
+  
+  numeric_columns_to_impute:
+    - 'median_sale_price'
+    - 'homes_sold'
+    - 'inventory'
+    - 'median_dom'
+    - 'avg_sale_to_list'
