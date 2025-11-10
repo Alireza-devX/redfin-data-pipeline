@@ -8,6 +8,7 @@ def clean_data(df: pd.DataFrame, config: ConfigManager) -> pd.DataFrame:
     """
     
     config = config.params['data_processing']
+    initial_memory_usage = df.memory_usage(deep=True).sum() / 1024**2
 
     log("Starting data cleaning and transformation",
         level="info", bold=True, end="\n")
@@ -57,6 +58,15 @@ def clean_data(df: pd.DataFrame, config: ConfigManager) -> pd.DataFrame:
 
     log(f"Imputed missing values for {len(cols_to_impute_existing)} key numeric columns.",
         level="important", end="\n")
+    
+    final_memory_usage = df.memory_usage(deep=True).sum() / 1024**2
+    
+    if initial_memory_usage > 0:
+        reduction_percentage = (1 - (final_memory_usage / initial_memory_usage)) * 100
+        log(f"Memory usage optimized.", level="success", bold=True,end="\n")
+        log(f"Initial size: {initial_memory_usage:.2f} MB", level="info")
+        log(f"Final size: {final_memory_usage:.2f} MB", level="info",end="\n")
+        log(f"Reduction: {reduction_percentage:.2f}%", level="important", bold=True)
 
     log(f"Data Cleaning Finished. Final shape: {df.shape}",
         level="success", bold=True, end="\n")
