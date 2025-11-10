@@ -1,61 +1,63 @@
-import pandas as pd 
-from src.utils import log
-
-# CONSTANTS
-DATE_COLUMNS = ['period_begin', 'period_end', 'last_updated']
-BOOL_COLUMNS = 'is_seasonally_adjusted'
-STATIC_COLUMNS_TO_DROP = ['city', 'region_type_id', 'table_id', 'property_type_id','region_type','region']
-NUMERIC_COLUMNS_TO_IMPUTE = ['median_sale_price', 'homes_sold', 'inventory', 'median_dom', 'avg_sale_to_list']
-MISSING_VALUE_PERCENT = 40.0
+import pandas as pd
+from utils import log, ConfigManager
 
 
-def clean_data(df: pd.DataFrame) -> pd.DataFrame:
+def clean_data(df: pd.DataFrame, config: ConfigManager) -> pd.DataFrame:
     """
     Cleans, transforms, and pre-processes the raw Redfin housing market data.
     """
-
-    log("Starting data cleaning and transformation",level= "info",bold=True, end="\n")
-    df_clean = df.copy()
     
+    config = config.params['data_processing']
 
-    log("1. Standardizing column names lowercase and remove spaces",level="info")
-    df_clean.columns = df_clean.columns.str.lower().str.replace(' ', '_')
+    log("Starting data cleaning and transformation",
+        level="info", bold=True, end="\n")
 
+    log("1. Standardizing column names lowercase and remove spaces", level="info")
+    df.columns = df.columns.str.lower().str.replace(' ', '_')
 
-    log("2. Converting data types",level="info")
+    log("2. Converting data types", level="info")
+    date_cols = config['date_columns']
 
-    for col in DATE_COLUMNS:
+    for col in date_cols:
+
+        df[col] = pd.to_datetime(df[col], errors='coerce')
+        
+    bool_col= config['bool_columns']
     
-        datetime_series = pd.to_datetime(df_clean[col], errors='coerce')
-        df_clean[col] = datetime_series.dt.date
+    if bool_col in df.columns:
+        df[bool_col] = (df[bool_col] == 't')
 
-    if BOOL_COLUMNS in df_clean.columns:
-        df_clean[BOOL_COLUMNS] = (df_clean[BOOL_COLUMNS] == 't')
+    log("3. Converting object columns to category", level="info")
+    for col in config['categorical_columns']:
+        if col in df.columns:
+            df[col] = df[col].astype('category')
 
+    log("4. Cleaning region/zip code columns", level="info")
+    if 'region' in df.columns:
+        df['zip_code'] = df['region'].str.replace('Zip Code: ', '').str.strip()
 
-    log("3. Cleaning region/zip code columns",level="info")
-    if 'region' in df_clean.columns:
-        df_clean['zip_code'] = df_clean['region'].str.replace('Zip Code: ', '').str.strip()
+    log("5. Dropping unnecessary columns", level="info")
 
+    existing_cols_to_drop = [
+        col for col in config['static_columns_to_drop'] if col in df.columns]
+    df = df.drop(columns=existing_cols_to_drop)
 
-    log("4. Dropping unnecessary columns",level="info")
+    log("6. Handling missing values", level="info", end="\n")
+    missing_percentage = df.isnull().sum() / len(df) * 100
+    cols_to_drop_high_missing = missing_percentage[missing_percentage >
+                                                   config["missing_value_threshold"]].index.tolist()
+    df = df.drop(columns=cols_to_drop_high_missing)
+    missing_value = config['missing_value_threshold']
+    log(f"Dropped {len(cols_to_drop_high_missing)} columns with > {missing_value}% missing values.", level="important")
 
-    existing_cols_to_drop = [col for col in STATIC_COLUMNS_TO_DROP if col in df_clean.columns]
-    df_clean = df_clean.drop(columns=existing_cols_to_drop)
+    cols_to_impute_existing = [
+        col for col in config['numeric_columns_to_impute'] if col in df.columns]
+    impute_values = df[cols_to_impute_existing].median()
+    df.fillna(impute_values, inplace=True)
 
-    log("5. Handling missing values",level="info",end="\n")
-    missing_percentage = df_clean.isnull().sum() / len(df_clean) * 100
-    cols_to_drop_high_missing = missing_percentage[missing_percentage > MISSING_VALUE_PERCENT].index.tolist()
-    df_clean = df_clean.drop(columns=cols_to_drop_high_missing)
-    log(f"Dropped {len(cols_to_drop_high_missing)} columns with > {MISSING_VALUE_PERCENT}% missing values.",level="important")
-    
-    cols_to_impute_existing = [col for col in NUMERIC_COLUMNS_TO_IMPUTE if col in df_clean.columns]
-    impute_values= df_clean[cols_to_impute_existing].median()
-    df_clean.fillna(impute_values, inplace=True)
+    log(f"Imputed missing values for {len(cols_to_impute_existing)} key numeric columns.",
+        level="important", end="\n")
 
-    log(f"Imputed missing values for {len(cols_to_impute_existing)} key numeric columns.",level="important",end="\n")
-
-    log(f"Data Cleaning Finished. Final shape: {df_clean.shape}",level="success", bold=True, end="\n")
-    return df_clean 
-
-    
+    log(f"Data Cleaning Finished. Final shape: {df.shape}",
+        level="success", bold=True, end="\n")
+    return df

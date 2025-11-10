@@ -2,11 +2,9 @@ FROM python:3.9-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY setup.py ./
+COPY src/ ./src/ 
 
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install -e .
 
-COPY src/ ./src
-COPY data/raw/zip_code_market_tracker.tsv000 ./data/raw/
-
-CMD ["python", "-m", "src.pipeline.main"]
+CMD ["python", "-m", "pipeline.main"]
